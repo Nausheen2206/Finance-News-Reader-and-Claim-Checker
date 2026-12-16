@@ -31,6 +31,34 @@ def show(res):
               f"({h['group']}) {h['title']}\n      {h['link']}")
 
 
+def check_headline(con, headline, domain, pack):
+    res = checker.verify(con, headline, pack, config.THRESHOLD)
+    show(res)
+    top = res["hits"][0] if res["hits"] else {"score": 0.0, "link": ""}
+    con.execute("INSERT INTO checks(headline, domain, verdict, top_score, top_link, "
+                "flags, at) VALUES (?,?,?,?,?,?,?)",
+                (headline, domain, res["verdict"], top["score"], top["link"],
+                 ",".join(res["feats"]["flags"]), now()))
+    con.commit()
+
+
+def display_news(con, results, domain, pack):
+    if not results:
+        print("No news results found.")
+        return
+    for i, item in enumerate(results, 1):
+        print(f"{i}. {item.get('title')} ({source_name(item)})")
+    count = min(5, len(results))
+    if input(f"Verify the first {count} headlines? [y/N]: ").strip().lower() == "y":
+        for i, item in enumerate(results[:count], 1):
+            headline = item.get("title")
+            if not headline:
+                print(f"Skipping result {i}: no headline.")
+                continue
+            print(f"\nChecking {i}/{count}: {headline}")
+            check_headline(con, headline, domain, pack)
+
+
 def stats(con):
     print("\nChecks by verdict:")
     for r in con.execute("SELECT verdict, COUNT(*) FROM checks GROUP BY verdict"):
@@ -45,7 +73,10 @@ def stats(con):
 
 
 def menu():
-    con, last, domain = db(), [], config.ACTIVE
+    con, domain = db(), config.ACTIVE
+    pack = config.DOMAINS[domain]
+    last = search_news(con, pack["default_query"], "in")
+    display_news(con, last, domain, pack)
     while True:
         pack = config.DOMAINS[domain]
         print(f"\n[{domain}] 1 News | 2 Bookmark | 3 Bookmarks | 4 History | "
@@ -55,8 +86,7 @@ def menu():
             q = input(f"topic [{pack['default_query']}]: ").strip() or pack["default_query"]
             country = input("country code [in]: ").strip() or "in"
             last = search_news(con, q, country)
-            for i, it in enumerate(last, 1):
-                print(f"{i}. {it.get('title')} ({source_name(it)})")
+            display_news(con, last, domain, pack)
         elif c == "2" and last:
             it = last[int(input("number from last results: ")) - 1]
             con.execute("INSERT OR IGNORE INTO bookmarks(title, link, source, saved_at) "
@@ -72,14 +102,7 @@ def menu():
         elif c == "5":
             s = input("headline text, or number from last results: ").strip()
             headline = last[int(s) - 1]["title"] if s.isdigit() and last else s
-            res = checker.verify(con, headline, pack, config.THRESHOLD)
-            show(res)
-            top = res["hits"][0] if res["hits"] else {"score": 0.0, "link": ""}
-            con.execute("INSERT INTO checks(headline, domain, verdict, top_score, top_link, "
-                        "flags, at) VALUES (?,?,?,?,?,?,?)",
-                        (headline, domain, res["verdict"], top["score"], top["link"],
-                         ",".join(res["feats"]["flags"]), now()))
-            con.commit()
+            check_headline(con, headline, domain, pack)
         elif c == "6":
             stats(con)
         elif c == "7":

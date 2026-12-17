@@ -67,20 +67,35 @@ def group_of(link, pack):
     return "other"
 
 
-def verify(con, headline, pack, threshold):
-    log(con, "verify", headline)
+def verify(con, headline, pack, threshold, user_id=None):
+    log(con, "verify", headline, user_id)
     sites = " OR ".join(f"site:{d}" for d in pack["factcheck"] + pack["official"])
-    data = serp(con, {"engine": "google", "q": f"{headline} ({sites})", "num": 10},
-                max_age_h=24 * 7)
-    res = data.get("organic_results", [])[:6]
-    docs = [f"{r.get('title', '')} {r.get('snippet', '')} {page_text(r['link'])}" for r in res]
     feats = extract(headline, pack)
+    key_terms = " ".join(feats["entities"] + feats["amounts"])
+    query = f"{headline} {key_terms}".strip()
+    data = serp(con, {"engine": "google", "q": f"{query} ({sites})", "num": 12},
+                max_age_h=24 * 7)
+    res = data.get("organic_results", [])[:10]
+    docs = [f"{r.get('title', '')} {r.get('snippet', '')} {page_text(r['link'])}" for r in res]
     hits = []
-    for r, (s, c, b) in zip(res, score(headline, docs, feats)):
-        hits.append({"score": s, "cos": c, "bonus": b, "title": r.get("title", ""),
-                     "link": r["link"], "group": group_of(r["link"], pack)})
+    claim_words = words(headline)
+    common_words = {"india", "news", "report", "government", "says", "today"}
+    for i, (r, (final_score, cos, bonus)) in enumerate(zip(res, score(headline, docs, feats))):
+        doc_words = words(docs[i])
+        shared_words = (claim_words & doc_words) - common_words
+        has_entity = any(entity in doc_words for entity in feats["entities"])
+        has_amount = any(amount.replace(" ", "") in docs[i].lower().replace(" ", "")
+                         for amount in feats["amounts"])
+        strong_match = final_score >= threshold and (
+            has_entity or has_amount or len(shared_words) >= 2
+        )
+        hits.append({"score": final_score, "cos": cos, "bonus": bonus,
+                     "title": r.get("title", ""), "link": r["link"],
+                     "group": group_of(r["link"], pack),
+                     "strong_match": strong_match})
     hits.sort(key=lambda h: h["score"], reverse=True)
-    best = {g: max((h["score"] for h in hits if h["group"] == g), default=0.0)
+    best = {g: max((h["score"] for h in hits
+                    if h["group"] == g and h["strong_match"]), default=0.0)
             for g in ("factcheck", "official")}
     if best["factcheck"] >= threshold:
         verdict = "FACT_CHECK_MATCH"

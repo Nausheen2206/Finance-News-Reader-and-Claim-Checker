@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "_sidebar.html" %}
+    <main class="main-area">
+        <div class="content">
+            <header class="page-header">
+                <div>
+                    <h1>Welcome, {{ username }}</h1>
+                    <p>Review news and verify financial claims.</p>
+                </div>
+            </header>
+            <section class="card-grid">
+                <a class="action-card" href="{{ url_for('news') }}">
+                    <div>
+                        <h2>Top News</h2>
+                        <p>Browse 5 or 10 headlines by topic and country.</p>
+                    </div>
+                    <span class="button outline" style="align-self: flex-start;">View News</span>
+                </a>
+                <a class="action-card" href="{{ url_for('verify_news') }}">
+                    <div>
+                        <h2>Verify News</h2>
+                        <p>Compare a headline with trusted and official sources.</p>
+                    </div>
+                    <span class="button outline" style="align-self: flex-start;">Verify a Claim</span>
+                </a>
+                <a class="action-card" href="{{ url_for('bookmarks') }}">
+                    <div>
+                        <h2>Bookmarks</h2>
+                        <p>Revisit your saved financial news articles.</p>
+                    </div>
+                    <span class="button outline" style="align-self: flex-start;">View Bookmarks</span>
+                </a>
+            </section>
+        </div>
+    </main>
+</div>
+{% endblock %}

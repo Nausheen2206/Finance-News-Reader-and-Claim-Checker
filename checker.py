@@ -71,11 +71,15 @@ def verify(con, headline, pack, threshold, user_id=None):
     log(con, "verify", headline, user_id)
     sites = " OR ".join(f"site:{d}" for d in pack["factcheck"] + pack["official"])
     feats = extract(headline, pack)
-    key_terms = " ".join(feats["entities"] + feats["amounts"])
-    query = f"{headline} {key_terms}".strip()
-    data = serp(con, {"engine": "google", "q": f"{query} ({sites})", "num": 12},
+    filler_words = {"former", "minister", "finance", "counters", "claims", "claim",
+                    "keralam", "cm", "says", "today", "india", "news"}
+    claim_terms = [word for word in words(headline)
+                   if len(word) >= 4 and word not in filler_words]
+    search_terms = claim_terms + feats["entities"] + feats["amounts"]
+    query = " ".join(dict.fromkeys(search_terms))
+    data = serp(con, {"engine": "google", "q": f"{query} ({sites})", "num": 20},
                 max_age_h=24 * 7)
-    res = data.get("organic_results", [])[:10]
+    res = data.get("organic_results", [])[:15]
     docs = [f"{r.get('title', '')} {r.get('snippet', '')} {page_text(r['link'])}" for r in res]
     hits = []
     claim_words = words(headline)
@@ -91,6 +95,7 @@ def verify(con, headline, pack, threshold, user_id=None):
         )
         hits.append({"score": final_score, "cos": cos, "bonus": bonus,
                      "title": r.get("title", ""), "link": r["link"],
+                     "snippet": r.get("snippet", ""),
                      "group": group_of(r["link"], pack),
                      "strong_match": strong_match})
     hits.sort(key=lambda h: h["score"], reverse=True)

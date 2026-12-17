@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Top News{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "_sidebar.html" %}
+    <main class="main-area">
+        <div class="content">
+            <header class="page-header">
+                <div>
+                    <h1>Top News</h1>
+                    <p>Find current financial headlines and save the articles you want to revisit.</p>
+                </div>
+            </header>
+            <section class="card">
+                <form class="form-grid" method="POST">
+                    <div class="field">
+                        <label for="topic">Topic</label>
+                        <input type="text" id="topic" name="topic" value="finance India">
+                    </div>
+                    <div class="field">
+                        <label for="country">Country</label>
+                        <input type="text" id="country" name="country" value="in">
+                    </div>
+                    <div class="field">
+                        <label for="count">Results</label>
+                        <select id="count" name="count">
+                            <option value="5">5</option>
+                            <option value="10">10</option>
+                        </select>
+                    </div>
+                    <button class="button" type="submit">Get News</button>
+                </form>
+            </section>
+            {% if error %}
+                <div class="alert error">{{ error }}</div>
+            {% endif %}
+            {% if results %}
+                <div class="page-header" style="margin-top: 24px;">
+                    <h2>News Results</h2>
+                </div>
+                <section class="news-grid">
+                    {% for item in results %}
+                        <article class="news-card">
+                            <span class="source-label">{{ loop.index }}</span>
+                            <h2>{{ item.title }}</h2>
+                            {% if item.source %}
+                                <p class="source-label">
+                                    {% if item.source.name %}{{ item.source.name }}{% else %}{{ item.source }}{% endif %}
+                                </p>
+                            {% endif %}
+                            {% if item.summary %}
+                                <p class="summary">{{ item.summary }}</p>
+                            {% endif %}
+                            <div class="card-actions">
+                                <form method="POST" action="{{ url_for('bookmark') }}">
+                                    <input type="hidden" name="title" value="{{ item.title }}">
+                                    <input type="hidden" name="link" value="{{ item.link }}">
+                                    <input type="hidden" name="source" value="{% if item.source.name %}{{ item.source.name }}{% else %}{{ item.source }}{% endif %}">
+                                    <button class="button outline" type="submit">Bookmark</button>
+                                </form>
+                                {% if item.link %}
+                                    <a class="button" href="{{ item.link }}" target="_blank" rel="noopener">Read Article</a>
+                                {% endif %}
+                            </div>
+                        </article>
+                    {% endfor %}
+                </section>
+            {% elif not error %}
+                <div class="empty-state" style="margin-top: 24px;">Choose a topic and country to load top news.</div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+{% endblock %}

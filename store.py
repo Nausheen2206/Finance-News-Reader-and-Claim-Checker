@@ -91,17 +91,26 @@ def create_user(con, username, password):
         user_id = cursor.lastrowid
     except sqlite3.IntegrityError:
         return None, "That username is already taken."
-    return (user_id, username), ""
+    stored = con.execute(
+        "SELECT id, username, password_hash FROM users WHERE id=?",
+        (user_id,),
+    ).fetchone()
+    if not stored or not verify_password(password, stored[2]):
+        return None, "Account could not be saved. Please try again."
+    return (stored[0], stored[1]), ""
 
 
 def authenticate_user(con, username, password):
+    username = username.strip().lower()
     row = con.execute(
         "SELECT id, username, password_hash FROM users WHERE lower(username)=?",
-        (username.strip().lower(),),
+        (username,),
     ).fetchone()
-    if row and verify_password(password, row[2]):
-        return (row[0], row[1])
-    return None
+    if not row:
+        return None, "Username not found."
+    if not verify_password(password, row[2]):
+        return None, "Incorrect password."
+    return (row[0], row[1]), ""
 
 
 def serp(con, params, max_age_h=6):

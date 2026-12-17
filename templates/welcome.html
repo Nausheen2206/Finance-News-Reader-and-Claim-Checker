@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Finance News Reader{% endblock %}
+{% block body %}
+<main class="auth-page">
+    <section class="auth-hero">
+        <div class="hero-copy">
+            <div class="brand-lockup">
+                <div class="brand-mark">FN</div>
+                <div class="brand-name">Finance News Reader</div>
+            </div>
+            <h1>Read the news. Check the claim.</h1>
+            <p>Follow financial headlines and compare claims with trusted official and fact-check sources.</p>
+        </div>
+        <div class="hero-panel">
+            <h2>Welcome</h2>
+            <p>Sign in or create an account to start reading and verifying news.</p>
+            <a class="button" href="{{ url_for('login') }}">Login</a>
+            <a class="button outline" href="{{ url_for('register') }}">Create Account</a>
+        </div>
+    </section>
+</main>
+{% endblock %}

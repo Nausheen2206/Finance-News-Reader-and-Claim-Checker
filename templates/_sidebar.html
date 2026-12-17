@@ -1,0 +1,18 @@
+<aside class="sidebar">
+    <div class="brand-lockup">
+        <div class="brand-mark">FN</div>
+        <div class="brand-name">Finance News Reader</div>
+    </div>
+    <nav aria-label="Main navigation">
+        <ul class="nav-list">
+            <li><a class="nav-link" href="{{ url_for('dashboard') }}"><span>Dashboard</span></a></li>
+            <li><a class="nav-link" href="{{ url_for('news') }}"><span>Top News</span></a></li>
+            <li><a class="nav-link" href="{{ url_for('bookmarks') }}"><span>Bookmarks</span></a></li>
+            <li><a class="nav-link" href="{{ url_for('verify_news') }}"><span>Verify News</span></a></li>
+        </ul>
+    </nav>
+    <div class="sidebar-footer">
+        <div class="sidebar-user">Signed in as {{ session.username }}</div>
+        <a class="nav-link" href="{{ url_for('logout') }}"><span>Logout</span></a>
+    </div>
+</aside>

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Bookmarks{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "_sidebar.html" %}
+    <main class="main-area">
+        <div class="content">
+            <header class="page-header">
+                <div>
+                    <h1>Bookmarks</h1>
+                    <p>Articles saved to your account.</p>
+                </div>
+                <a class="button outline" href="{{ url_for('news') }}">Browse News</a>
+            </header>
+            {% if bookmarks %}
+                <section class="news-grid">
+                    {% for bookmark in bookmarks %}
+                        <article class="news-card">
+                            <span class="source-label">{{ loop.index }}</span>
+                            <h2>{{ bookmark.title }}</h2>
+                            {% if bookmark.source %}
+                                <p class="source-label">Source: {{ bookmark.source }}</p>
+                            {% endif %}
+                            <p class="saved-label">Saved: {{ bookmark.saved_at }}</p>
+                            {% if bookmark.link %}
+                                <div class="card-actions">
+                                    <a class="button" href="{{ bookmark.link }}" target="_blank" rel="noopener">Read Article</a>
+                                </div>
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                </section>
+            {% else %}
+                <div class="empty-state">
+                    <h2>No bookmarks yet</h2>
+                    <p>Save an article from the Top News page to find it here.</p>
+                    <a class="button" href="{{ url_for('news') }}">Browse News</a>
+                </div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+{% endblock %}

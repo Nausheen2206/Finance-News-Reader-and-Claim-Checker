@@ -2,7 +2,21 @@ import sys
 
 import checker
 import config
+import requests
 from store import authenticate_user, create_user, db, log, now, serp
+
+
+COUNTRY_CODES = {
+    "india": "in",
+    "united states": "us",
+    "usa": "us",
+    "united kingdom": "gb",
+    "uk": "gb",
+    "canada": "ca",
+    "australia": "au",
+    "singapore": "sg",
+    "united arab emirates": "ae",
+}
 
 
 def source_name(item):
@@ -12,7 +26,15 @@ def source_name(item):
 
 def search_news(con, query, country, user_id):
     log(con, "news", f"{query} [{country}]", user_id)
-    data = serp(con, {"engine": "google_news", "q": query, "gl": country, "hl": "en"})
+    try:
+        data = serp(con, {"engine": "google_news", "q": query, "gl": country, "hl": "en"})
+    except requests.HTTPError as error:
+        print("News search failed: SerpAPI rejected the search request.")
+        print("Use a two-letter country code, such as in for India.")
+        return []
+    except requests.RequestException:
+        print("News search failed: could not connect to the news service.")
+        return []
     out = []
     for item in data.get("news_results", []):
         out.extend(item.get("stories", [item]))  # some results group sub-stories
@@ -24,7 +46,7 @@ def show(res):
     print(f"Entities: {f['entities']} | Amounts: {f['amounts']} | Scam-style words: {f['flags']}")
     msg = {"FACT_CHECK_MATCH": "Found a similar page on a fact-check site. Read it: it may debunk or confirm.",
            "OFFICIAL_MATCH": "Found a similar official notice. Likely coverage of a real event: read it.",
-           "UNVERIFIED": "No match in trusted sources: UNVERIFIED (this does not mean it is true)."}
+           "UNVERIFIED": "No strong match was found in trusted sources. This means verification is incomplete, not that the claim is false."}
     print(f"\nVERDICT: {res['verdict']}\n{msg[res['verdict']]}")
     strong_hits = [h for h in res["hits"] if h["strong_match"]]
     related_hits = [h for h in res["hits"] if not h["strong_match"]]
@@ -32,12 +54,19 @@ def show(res):
         print("\nStrong matches:")
         for h in strong_hits[:3]:
             print(f"  [{h['score']:.2f} = cos {h['cos']:.2f} + bonus {h['bonus']:.2f}] "
-                  f"({h['group']}) {h['title']}\n      {h['link']}")
+                  f"({h['group']}) {h['title']}")
+            if h["snippet"]:
+                print(f"      {h['snippet']}")
+            print(f"      {h['link']}")
     if related_hits:
         print("\nRelated sources (not enough evidence for a verdict):")
         for h in related_hits[:3]:
-            print(f"  [{h['score']:.2f}] ({h['group']}) {h['title']}"
-                  f"\n      {h['link']}")
+            print(f"  [{h['score']:.2f}] ({h['group']}) {h['title']}")
+            if h["snippet"]:
+                print(f"      {h['snippet']}")
+            print(f"      {h['link']}")
+    if not res["hits"]:
+        print("\nNo trusted-source pages were found for these search terms.")
 
 
 def check_headline(con, headline, domain, pack, user_id):
@@ -125,6 +154,22 @@ def stats(con, user_id):
         print("  ", r)
 
 
+def show_bookmarks(con, user_id):
+    print("\nYour bookmarked news:")
+    rows = con.execute(
+        "SELECT id, title, source, link, saved_at FROM bookmarks "
+        "WHERE user_id=? ORDER BY id DESC",
+        (user_id,),
+    ).fetchall()
+    if not rows:
+        print("You have no bookmarks yet.")
+        return
+    for i, row in enumerate(rows, 1):
+        print(f"{i}. {row[1]} ({row[2]})")
+        print(f"   Saved: {row[4]}")
+        print(f"   Link: {row[3]}")
+
+
 def welcome_menu(con):
     print("\nWelcome to the Finance News Reader and Claim Checker")
     while True:
@@ -142,11 +187,11 @@ def welcome_menu(con):
         elif choice == "2":
             username = input("Username: ").strip()
             password = input("Password: ").strip()
-            user = authenticate_user(con, username, password)
+            user, error = authenticate_user(con, username, password)
             if user:
                 print(f"Welcome back, {user[1]}!")
                 return user
-            print("Invalid username or password.")
+            print(error)
         elif choice == "0":
             return None
 
@@ -158,12 +203,16 @@ def menu(con, user):
     last = []
     while True:
         pack = config.DOMAINS[domain]
-        print(f"\n[{domain}] 1 News | 2 Bookmark | 3 Bookmarks | 4 History | "
+        print(f"\n[{domain}] 1 News | 2 Save from last results | 3 Show bookmarks | 4 History | "
               f"5 Verify | 6 Stats | 7 Domain | 0 Logout ({username})")
         c = input("> ").strip()
         if c == "1":
             q = input(f"topic [{pack['default_query']}]: ").strip() or pack["default_query"]
             country = input("country code [in]: ").strip() or "in"
+            country = COUNTRY_CODES.get(country.lower(), country.lower())
+            if len(country) != 2:
+                print("Using default country code 'in'.")
+                country = "in"
             count = input("How many news items should I display? 5 or 10 [5]: ").strip()
             if count not in ("5", "10"):
                 count = "5"
@@ -178,10 +227,7 @@ def menu(con, user):
             con.commit()
             print("Saved.")
         elif c == "3":
-            for row in con.execute(
-                    "SELECT title, source, link FROM bookmarks WHERE user_id=? "
-                    "ORDER BY id DESC", (user_id,)):
-                print(" | ".join(str(x) for x in row))
+            show_bookmarks(con, user_id)
         elif c == "4":
             for row in con.execute(
                     "SELECT at, kind, query FROM history WHERE user_id=? "
